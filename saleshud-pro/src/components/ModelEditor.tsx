@@ -1,9 +1,15 @@
-import { useState } from 'react';
+import { useState, useCallback, memo } from 'react';
 import { useStore } from '../store/useStore';
 import { Plus, Trash2, Edit2 } from 'lucide-react';
 import { ValuationField } from '../types';
 
-export const ModelEditor = () => {
+type FieldType = ValuationField['type'];
+
+const isValidFieldType = (type: string): type is FieldType => {
+  return type === 'number' || type === 'boolean' || type === 'select';
+};
+
+const ModelEditorComponent = () => {
   const {
     valuationConfig,
     updateBasePrice,
@@ -24,14 +30,14 @@ export const ModelEditor = () => {
     options: [],
   });
 
-  const handleUpdateBasePrice = (price: string) => {
+  const handleUpdateBasePrice = useCallback((price: string) => {
     const numPrice = parseInt(price) || 0;
     if (numPrice >= 0) {
       updateBasePrice(numPrice);
     }
-  };
+  }, [updateBasePrice]);
 
-  const handleAddField = () => {
+  const handleAddField = useCallback(() => {
     if (!newField.id || !newField.label || newField.price === undefined) {
       alert('请填写完整的字段信息');
       return;
@@ -42,41 +48,61 @@ export const ModelEditor = () => {
       return;
     }
     
-    addValuationField(newField as ValuationField);
+    const fieldToAdd: ValuationField = {
+      id: newField.id,
+      label: newField.label,
+      type: newField.type || 'number',
+      price: newField.price,
+      options: newField.options,
+    };
+    
+    addValuationField(fieldToAdd);
     setNewField({ id: '', label: '', type: 'number', price: 0, options: [] });
     setShowAddField(false);
-  };
+  }, [newField, valuationConfig.fields, addValuationField]);
 
-  const handleDeleteField = (id: string) => {
+  const handleDeleteField = useCallback((id: string) => {
     if (window.confirm('确定要删除这个字段吗？删除后可能影响计算逻辑。')) {
       deleteValuationField(id);
     }
-  };
+  }, [deleteValuationField]);
 
-  const handleResetToDefault = () => {
+  const handleResetToDefault = useCallback(() => {
     if (window.confirm('确定要重置为默认配置吗？所有自定义配置将丢失。')) {
       resetToDefault();
     }
-  };
+  }, [resetToDefault]);
 
-  const addOption = () => {
-    setNewField({
-      ...newField,
-      options: [...(newField.options || []), { label: '', value: 0 }],
+  const addOption = useCallback(() => {
+    setNewField((prev) => ({
+      ...prev,
+      options: [...(prev.options || []), { label: '', value: 0 }],
+    }));
+  }, []);
+
+  const updateOption = useCallback((index: number, key: 'label' | 'value', value: string | number) => {
+    setNewField((prev) => {
+      const options = [...(prev.options || [])];
+      options[index] = { ...options[index], [key]: value };
+      return { ...prev, options };
     });
-  };
+  }, []);
 
-  const updateOption = (index: number, key: 'label' | 'value', value: string | number) => {
-    const options = [...(newField.options || [])];
-    options[index] = { ...options[index], [key]: value };
-    setNewField({ ...newField, options });
-  };
+  const removeOption = useCallback((index: number) => {
+    setNewField((prev) => {
+      const options = [...(prev.options || [])];
+      options.splice(index, 1);
+      return { ...prev, options };
+    });
+  }, []);
 
-  const removeOption = (index: number) => {
-    const options = [...(newField.options || [])];
-    options.splice(index, 1);
-    setNewField({ ...newField, options });
-  };
+  const handleTypeChange = useCallback((type: string) => {
+    if (isValidFieldType(type)) {
+      setNewField((prev) => ({ ...prev, type }));
+    }
+  }, []);
+
+  const fieldType = newField.type || 'number';
 
   return (
     <div className="space-y-6">
@@ -114,20 +140,20 @@ export const ModelEditor = () => {
                 type="text"
                 placeholder="字段ID（唯一标识）"
                 className="w-full border border-gray-300 rounded-md px-3 py-2"
-                value={newField.id}
-                onChange={(e) => setNewField({ ...newField, id: e.target.value })}
+                value={newField.id || ''}
+                onChange={(e) => setNewField((prev) => ({ ...prev, id: e.target.value }))}
               />
               <input
                 type="text"
                 placeholder="显示名称"
                 className="w-full border border-gray-300 rounded-md px-3 py-2"
-                value={newField.label}
-                onChange={(e) => setNewField({ ...newField, label: e.target.value })}
+                value={newField.label || ''}
+                onChange={(e) => setNewField((prev) => ({ ...prev, label: e.target.value }))}
               />
               <select
                 className="w-full border border-gray-300 rounded-md px-3 py-2"
-                value={newField.type}
-                onChange={(e) => setNewField({ ...newField, type: e.target.value as any })}
+                value={fieldType}
+                onChange={(e) => handleTypeChange(e.target.value)}
               >
                 <option value="number">数字输入</option>
                 <option value="boolean">是/否选择</option>
@@ -137,11 +163,11 @@ export const ModelEditor = () => {
                 type="number"
                 placeholder="单价/权重"
                 className="w-full border border-gray-300 rounded-md px-3 py-2"
-                value={newField.price}
-                onChange={(e) => setNewField({ ...newField, price: parseInt(e.target.value) || 0 })}
+                value={newField.price ?? 0}
+                onChange={(e) => setNewField((prev) => ({ ...prev, price: parseInt(e.target.value) || 0 }))}
               />
               
-              {newField.type === 'select' && (
+              {fieldType === 'select' && (
                 <div>
                   <div className="flex items-center justify-between mb-2">
                     <label className="font-medium text-sm">选项配置</label>
@@ -235,3 +261,5 @@ export const ModelEditor = () => {
     </div>
   );
 };
+
+export const ModelEditor = memo(ModelEditorComponent);
