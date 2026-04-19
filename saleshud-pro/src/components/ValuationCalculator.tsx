@@ -35,6 +35,15 @@ const ValuationCalculatorComponent = ({ onCopy }: ValuationCalculatorProps) => {
     setFormData((prev) => ({ ...prev, [fieldId]: value }));
   }, []);
 
+  const handleNumberInputChange = useCallback((fieldId: string, inputValue: string) => {
+    const numValue = parseInt(inputValue, 10);
+    if (inputValue === '') {
+      setFormData((prev) => ({ ...prev, [fieldId]: undefined }));
+    } else if (!isNaN(numValue)) {
+      setFormData((prev) => ({ ...prev, [fieldId]: numValue }));
+    }
+  }, []);
+
   const generateReport = useCallback(() => {
     const details: string[] = [];
     
@@ -58,9 +67,9 @@ const ValuationCalculatorComponent = ({ onCopy }: ValuationCalculatorProps) => {
     onCopy(report);
   }, [valuationConfig, formData, estimatedPrice, onCopy]);
 
-  const getNumberValue = useCallback((fieldId: string): number => {
+  const getNumberInputValue = useCallback((fieldId: string): string => {
     const value = formData[fieldId];
-    return typeof value === 'number' ? value : 0;
+    return typeof value === 'number' ? value.toString() : '';
   }, [formData]);
 
   const getBooleanValue = useCallback((fieldId: string): boolean => {
@@ -89,8 +98,9 @@ const ValuationCalculatorComponent = ({ onCopy }: ValuationCalculatorProps) => {
                 type="number"
                 min="0"
                 className="border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                value={getNumberValue(field.id)}
-                onChange={(e) => handleInputChange(field.id, parseInt(e.target.value) || 0)}
+                value={getNumberInputValue(field.id)}
+                onChange={(e) => handleNumberInputChange(field.id, e.target.value)}
+                placeholder="请输入数值"
               />
             )}
             
