@@ -1,36 +1,30 @@
-import { useState } from 'react';
+import { memo, useCallback } from 'react';
 import { useStore } from '../store/useStore';
+import { useTabs, useSearch } from '../hooks';
 import { Copy, Search, Trash2 } from 'lucide-react';
+import { ScriptCategory } from '../types';
 
 interface ScriptPanelProps {
   onCopy: (text: string) => void;
 }
 
-export const ScriptPanel = ({ onCopy }: ScriptPanelProps) => {
+const ScriptPanelComponent = ({ onCopy }: ScriptPanelProps) => {
   const { scriptCategories, isEditMode, deleteScript } = useStore();
-  const [activeTab, setActiveTab] = useState(scriptCategories[0]?.id || '');
-  const [searchQuery, setSearchQuery] = useState('');
+  const { activeTabId, setActiveTabId } = useTabs<ScriptCategory>(scriptCategories);
+  const activeCategory = scriptCategories.find((cat) => cat.id === activeTabId);
+  const { searchQuery, setSearchQuery, filteredItems: filteredScripts } = useSearch(
+    activeCategory?.scripts || []
+  );
 
-  const activeCategory = scriptCategories.find((cat) => cat.id === activeTab);
-  
-  const filteredScripts = activeCategory?.scripts.filter((script) => {
-    if (!searchQuery) return true;
-    const query = searchQuery.toLowerCase();
-    return (
-      script.text.toLowerCase().includes(query) ||
-      script.tags?.some((tag) => tag.toLowerCase().includes(query))
-    );
-  }) || [];
-
-  const handleCopyScript = (text: string) => {
+  const handleCopyScript = useCallback((text: string) => {
     onCopy(text);
-  };
+  }, [onCopy]);
 
-  const handleDeleteScript = (scriptId: string) => {
+  const handleDeleteScript = useCallback((scriptId: string) => {
     if (window.confirm('确定要删除这条话术吗？')) {
-      deleteScript(activeTab, scriptId);
+      deleteScript(activeTabId, scriptId);
     }
-  };
+  }, [deleteScript, activeTabId]);
 
   return (
     <div className="bg-white rounded-lg shadow-md p-6">
@@ -53,9 +47,9 @@ export const ScriptPanel = ({ onCopy }: ScriptPanelProps) => {
         {scriptCategories.map((category) => (
           <button
             key={category.id}
-            onClick={() => setActiveTab(category.id)}
+            onClick={() => setActiveTabId(category.id)}
             className={`px-4 py-2 rounded-md font-medium whitespace-nowrap transition-colors ${
-              activeTab === category.id
+              activeTabId === category.id
                 ? 'bg-blue-600 text-white'
                 : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
             }`}
@@ -119,3 +113,5 @@ export const ScriptPanel = ({ onCopy }: ScriptPanelProps) => {
     </div>
   );
 };
+
+export const ScriptPanel = memo(ScriptPanelComponent);

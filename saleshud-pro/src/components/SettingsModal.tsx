@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useCallback, memo } from 'react';
 import { X } from 'lucide-react';
 import { ScriptManager } from './ScriptManager';
 import { ModelEditor } from './ModelEditor';
@@ -8,8 +8,14 @@ interface SettingsModalProps {
   onClose: () => void;
 }
 
-export const SettingsModal = ({ isOpen, onClose }: SettingsModalProps) => {
-  const [activeTab, setActiveTab] = useState<'scripts' | 'model'>('scripts');
+type TabType = 'scripts' | 'model';
+
+const SettingsModalComponent = ({ isOpen, onClose }: SettingsModalProps) => {
+  const [activeTab, setActiveTab] = useState<TabType>('scripts');
+
+  const handleTabChange = useCallback((tab: TabType) => {
+    setActiveTab(tab);
+  }, []);
 
   if (!isOpen) return null;
 
@@ -28,7 +34,7 @@ export const SettingsModal = ({ isOpen, onClose }: SettingsModalProps) => {
         
         <div className="flex gap-4 px-6 pt-4 border-b border-gray-200">
           <button
-            onClick={() => setActiveTab('scripts')}
+            onClick={() => handleTabChange('scripts')}
             className={`pb-3 px-2 font-medium transition-colors ${
               activeTab === 'scripts'
                 ? 'text-blue-600 border-b-2 border-blue-600'
@@ -38,7 +44,7 @@ export const SettingsModal = ({ isOpen, onClose }: SettingsModalProps) => {
             话术管理
           </button>
           <button
-            onClick={() => setActiveTab('model')}
+            onClick={() => handleTabChange('model')}
             className={`pb-3 px-2 font-medium transition-colors ${
               activeTab === 'model'
                 ? 'text-blue-600 border-b-2 border-blue-600'
@@ -56,3 +62,5 @@ export const SettingsModal = ({ isOpen, onClose }: SettingsModalProps) => {
     </div>
   );
 };
+
+export const SettingsModal = memo(SettingsModalComponent);

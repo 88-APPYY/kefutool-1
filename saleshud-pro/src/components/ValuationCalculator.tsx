@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useCallback, memo } from 'react';
 import { useStore } from '../store/useStore';
 import { Copy } from 'lucide-react';
 
@@ -6,9 +6,11 @@ interface ValuationCalculatorProps {
   onCopy: (text: string) => void;
 }
 
-export const ValuationCalculator = ({ onCopy }: ValuationCalculatorProps) => {
+type FormDataType = Record<string, number | boolean | undefined>;
+
+const ValuationCalculatorComponent = ({ onCopy }: ValuationCalculatorProps) => {
   const { valuationConfig } = useStore();
-  const [formData, setFormData] = useState<Record<string, number | boolean>>({});
+  const [formData, setFormData] = useState<FormDataType>({});
 
   const estimatedPrice = useMemo(() => {
     let total = valuationConfig.basePrice;
@@ -17,23 +19,23 @@ export const ValuationCalculator = ({ onCopy }: ValuationCalculatorProps) => {
       const value = formData[field.id];
       if (value === undefined || value === null) return;
       
-      if (field.type === 'number') {
-        total += (value as number) * field.price;
+      if (field.type === 'number' && typeof value === 'number') {
+        total += value * field.price;
       } else if (field.type === 'boolean' && value === true) {
         total += field.price;
-      } else if (field.type === 'select') {
-        total += value as number;
+      } else if (field.type === 'select' && typeof value === 'number') {
+        total += value;
       }
     });
     
     return total;
   }, [valuationConfig, formData]);
 
-  const handleInputChange = (fieldId: string, value: number | boolean) => {
+  const handleInputChange = useCallback((fieldId: string, value: number | boolean) => {
     setFormData((prev) => ({ ...prev, [fieldId]: value }));
-  };
+  }, []);
 
-  const generateReport = () => {
+  const generateReport = useCallback(() => {
     const details: string[] = [];
     
     valuationConfig.fields.forEach((field) => {
@@ -44,7 +46,7 @@ export const ValuationCalculator = ({ onCopy }: ValuationCalculatorProps) => {
         details.push(`${field.label}: ${value}个`);
       } else if (field.type === 'boolean' && value === true) {
         details.push(field.label);
-      } else if (field.type === 'select' && field.options) {
+      } else if (field.type === 'select' && field.options && typeof value === 'number') {
         const option = field.options.find((opt) => opt.value === value);
         if (option) {
           details.push(`${field.label}: ${option.label}`);
@@ -54,7 +56,22 @@ export const ValuationCalculator = ({ onCopy }: ValuationCalculatorProps) => {
     
     const report = `账号预估价格：${estimatedPrice} 元\n${details.length > 0 ? '包含：' + details.join('，') : ''}`;
     onCopy(report);
-  };
+  }, [valuationConfig, formData, estimatedPrice, onCopy]);
+
+  const getNumberValue = useCallback((fieldId: string): number => {
+    const value = formData[fieldId];
+    return typeof value === 'number' ? value : 0;
+  }, [formData]);
+
+  const getBooleanValue = useCallback((fieldId: string): boolean => {
+    const value = formData[fieldId];
+    return typeof value === 'boolean' ? value : false;
+  }, [formData]);
+
+  const getSelectValue = useCallback((fieldId: string): number | '' => {
+    const value = formData[fieldId];
+    return typeof value === 'number' ? value : '';
+  }, [formData]);
 
   return (
     <div className="bg-white rounded-lg shadow-md p-6">
@@ -72,7 +89,7 @@ export const ValuationCalculator = ({ onCopy }: ValuationCalculatorProps) => {
                 type="number"
                 min="0"
                 className="border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                value={formData[field.id] as number || 0}
+                value={getNumberValue(field.id)}
                 onChange={(e) => handleInputChange(field.id, parseInt(e.target.value) || 0)}
               />
             )}
@@ -82,7 +99,7 @@ export const ValuationCalculator = ({ onCopy }: ValuationCalculatorProps) => {
                 <input
                   type="checkbox"
                   className="w-5 h-5 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
-                  checked={formData[field.id] as boolean || false}
+                  checked={getBooleanValue(field.id)}
                   onChange={(e) => handleInputChange(field.id, e.target.checked)}
                 />
                 <span className="ml-2 text-gray-600">是</span>
@@ -92,7 +109,7 @@ export const ValuationCalculator = ({ onCopy }: ValuationCalculatorProps) => {
             {field.type === 'select' && field.options && (
               <select
                 className="border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                value={formData[field.id] as number || ''}
+                value={getSelectValue(field.id)}
                 onChange={(e) => handleInputChange(field.id, parseInt(e.target.value))}
               >
                 <option value="">请选择</option>
@@ -124,3 +141,5 @@ export const ValuationCalculator = ({ onCopy }: ValuationCalculatorProps) => {
     </div>
   );
 };
+
+export const ValuationCalculator = memo(ValuationCalculatorComponent);

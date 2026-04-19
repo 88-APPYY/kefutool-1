@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useCallback, memo } from 'react';
 import { useStore } from './store/useStore';
 import { Settings, Power, PowerOff } from 'lucide-react';
 import { ValuationCalculator } from './components/ValuationCalculator';
@@ -6,18 +6,26 @@ import { ScriptPanel } from './components/ScriptPanel';
 import { SettingsModal } from './components/SettingsModal';
 import { useToast } from './components/Toast';
 
-function App() {
+const AppComponent = () => {
   const { isEditMode, toggleEditMode } = useStore();
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const { showToast, ToastComponent } = useToast();
 
-  const handleCopy = (text: string) => {
+  const handleCloseSettings = useCallback(() => {
+    setIsSettingsOpen(false);
+  }, []);
+
+  const handleOpenSettings = useCallback(() => {
+    setIsSettingsOpen(true);
+  }, []);
+
+  const handleCopy = useCallback((text: string) => {
     navigator.clipboard.writeText(text).then(() => {
       showToast('已复制到剪贴板', 'success');
     }).catch(() => {
       showToast('复制失败', 'error');
     });
-  };
+  }, [showToast]);
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100">
@@ -53,7 +61,7 @@ function App() {
               </button>
               
               <button
-                onClick={() => setIsSettingsOpen(true)}
+                onClick={handleOpenSettings}
                 className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-md font-medium transition-colors"
               >
                 <Settings className="w-5 h-5" />
@@ -71,13 +79,15 @@ function App() {
         </div>
       </main>
       
-      <SettingsModal isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} />
+      <SettingsModal isOpen={isSettingsOpen} onClose={handleCloseSettings} />
       
       <footer className="mt-12 py-6 text-center text-gray-600 text-sm">
         <p>SalesHUD Pro v2.0 - 专业销售辅助工具</p>
       </footer>
     </div>
   );
-}
+};
+
+const App = memo(AppComponent);
 
 export default App;
